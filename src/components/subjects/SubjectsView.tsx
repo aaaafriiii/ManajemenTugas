@@ -82,10 +82,12 @@ export const SubjectsView: React.FC = () => {
               </div>
 
               {/* Lecturer Info */}
-              <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 font-medium bg-slate-50 dark:bg-slate-800/50 p-2.5 rounded-xl">
-                <User className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                <span>Dosen: <strong>{course.lecturer}</strong></span>
-              </div>
+              {course.lecturer && course.lecturer !== '-' && (
+                <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 font-medium bg-slate-50 dark:bg-slate-800/50 p-2.5 rounded-xl">
+                  <User className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                  <span>Dosen: <strong>{course.lecturer}</strong></span>
+                </div>
+              )}
 
               {/* Progress & Task Stats */}
               <div>

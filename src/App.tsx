@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { TaskProvider, useTask } from './context/TaskContext';
@@ -24,10 +24,40 @@ import { TaskDetailModal } from './components/tasks/TaskDetailModal';
 import { TaskFormModal } from './components/forms/TaskFormModal';
 import { SubjectFormModal } from './components/subjects/SubjectFormModal';
 
+// ── Inner component dengan akses ke TaskContext ───────────────
 const MainAppContent: React.FC = () => {
-  const { isOnboardingCompleted, isAuthenticated } = useAuth();
-  const { activeTab } = useTask();
+  const { isOnboardingCompleted, isAuthenticated, isLoading } = useAuth();
+  const { activeTab, syncWithSupabase } = useTask();
   const { isMobileFrameEnabled } = useTheme();
+
+  // Sync data dari Supabase saat user berhasil login
+  useEffect(() => {
+    if (isAuthenticated) {
+      const userId = (window as unknown as Record<string, unknown>).__taskmate_user_id as string | null;
+      if (userId) {
+        syncWithSupabase(userId);
+      }
+    }
+  }, [isAuthenticated, syncWithSupabase]);
+
+  // Tampilkan loading spinner saat cek session Supabase
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-900">
+        <div className="flex flex-col items-center gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-500 to-indigo-600 flex items-center justify-center text-white font-black text-xl shadow-lg shadow-blue-500/30 animate-pulse">
+            TM
+          </div>
+          <div className="flex gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-blue-500 animate-bounce" style={{ animationDelay: '0ms' }} />
+            <span className="w-2 h-2 rounded-full bg-blue-500 animate-bounce" style={{ animationDelay: '150ms' }} />
+            <span className="w-2 h-2 rounded-full bg-blue-500 animate-bounce" style={{ animationDelay: '300ms' }} />
+          </div>
+          <p className="text-xs text-slate-400 font-medium">Menghubungkan ke TaskMate...</p>
+        </div>
+      </div>
+    );
+  }
 
   // If user hasn't completed 3-slide onboarding, show Onboarding screen
   if (!isOnboardingCompleted) {

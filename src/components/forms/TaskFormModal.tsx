@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useTask } from '../../context/TaskContext';
 import type { TaskPriority, TaskStatus } from '../../types';
-import { X, Plus, Trash2, Calendar, Clock, BookOpen, Sparkles } from 'lucide-react';
+import { X, Plus, Calendar, Clock, BookOpen, Sparkles } from 'lucide-react';
 
 export const TaskFormModal: React.FC = () => {
   const {
@@ -25,9 +25,6 @@ export const TaskFormModal: React.FC = () => {
   const [deadlineTime, setDeadlineTime] = useState('23:59');
   const [priority, setPriority] = useState<TaskPriority>('Sedang');
   const [status, setStatus] = useState<TaskStatus>('Belum Dikerjakan');
-  const [notes, setNotes] = useState('');
-  const [subtasks, setSubtasks] = useState<{ id: string; title: string; completed: boolean }[]>([]);
-  const [newSubtaskTitle, setNewSubtaskTitle] = useState('');
 
   // Form Errors
   const [errors, setErrors] = useState<{ title?: string; courseId?: string; deadlineDate?: string }>({});
@@ -41,24 +38,20 @@ export const TaskFormModal: React.FC = () => {
       setDeadlineTime(selectedTaskEdit.deadlineTime || '23:59');
       setPriority(selectedTaskEdit.priority);
       setStatus(selectedTaskEdit.status);
-      setNotes(selectedTaskEdit.notes || '');
-      setSubtasks(selectedTaskEdit.subtasks || []);
     } else {
       // Reset form
       setTitle('');
       setCourseId(courses[0]?.id || '');
       setDescription('');
-      
+
       // Default deadline to 3 days from today
       const d = new Date();
       d.setDate(d.getDate() + 3);
       setDeadlineDate(d.toISOString().split('T')[0]);
       setDeadlineTime('23:59');
-      
+
       setPriority('Sedang');
       setStatus('Belum Dikerjakan');
-      setNotes('');
-      setSubtasks([]);
     }
     setErrors({});
   }, [selectedTaskEdit, isAddTaskOpen, courses]);
@@ -70,23 +63,39 @@ export const TaskFormModal: React.FC = () => {
     setSelectedTaskEdit(null);
   };
 
-  const handleAddSubtask = () => {
-    if (!newSubtaskTitle.trim()) return;
-    setSubtasks([
-      ...subtasks,
-      { id: 'st_' + Date.now(), title: newSubtaskTitle.trim(), completed: false },
-    ]);
-    setNewSubtaskTitle('');
-  };
+  const MAX_TITLE_LENGTH = 50;
 
-  const handleRemoveSubtask = (id: string) => {
-    setSubtasks(subtasks.filter((st) => st.id !== id));
+  const handleTitleChange = (val: string) => {
+    setTitle(val);
+    if (!val.trim()) {
+      if (errors.title) {
+        setErrors((prev) => ({ ...prev, title: undefined }));
+      }
+    } else if (!/^[a-zA-Z\s]+$/.test(val)) {
+      setErrors((prev) => ({
+        ...prev,
+        title: 'Nama tugas hanya boleh berupa huruf (tidak boleh mengandung angka atau simbol).',
+      }));
+    } else if (val.length > MAX_TITLE_LENGTH) {
+      setErrors((prev) => ({
+        ...prev,
+        title: `Nama tugas maksimal ${MAX_TITLE_LENGTH} karakter.`,
+      }));
+    } else {
+      if (errors.title) {
+        setErrors((prev) => ({ ...prev, title: undefined }));
+      }
+    }
   };
 
   const validate = (): boolean => {
     const newErrors: { title?: string; courseId?: string; deadlineDate?: string } = {};
     if (!title.trim()) {
       newErrors.title = 'Nama tugas wajib diisi.';
+    } else if (!/^[a-zA-Z\s]+$/.test(title)) {
+      newErrors.title = 'Nama tugas hanya boleh berupa huruf (tidak boleh mengandung angka atau simbol).';
+    } else if (title.trim().length > MAX_TITLE_LENGTH) {
+      newErrors.title = `Nama tugas maksimal ${MAX_TITLE_LENGTH} karakter.`;
     }
     if (!courseId) {
       newErrors.courseId = 'Silakan pilih mata kuliah.';
@@ -106,15 +115,16 @@ export const TaskFormModal: React.FC = () => {
     const selectedCourse = courses.find((c) => c.id === courseId);
     const courseName = selectedCourse ? selectedCourse.name : 'Umum';
 
-    const completedCount = subtasks.filter((s) => s.completed).length;
+    const existingSubtasks = selectedTaskEdit?.subtasks || [];
+    const completedCount = existingSubtasks.filter((s) => s.completed).length;
     const computedProgress =
-      subtasks.length > 0
-        ? Math.round((completedCount / subtasks.length) * 100)
+      existingSubtasks.length > 0
+        ? Math.round((completedCount / existingSubtasks.length) * 100)
         : status === 'Selesai'
-        ? 100
-        : status === 'Sedang Dikerjakan'
-        ? 50
-        : 0;
+          ? 100
+          : status === 'Sedang Dikerjakan'
+            ? 50
+            : 0;
 
     if (selectedTaskEdit) {
       updateTask(selectedTaskEdit.id, {
@@ -127,8 +137,8 @@ export const TaskFormModal: React.FC = () => {
         priority,
         status,
         progress: computedProgress,
-        notes: notes.trim(),
-        subtasks,
+        notes: selectedTaskEdit.notes || '',
+        subtasks: existingSubtasks,
       });
     } else {
       addTask({
@@ -141,8 +151,8 @@ export const TaskFormModal: React.FC = () => {
         priority,
         status,
         progress: computedProgress,
-        notes: notes.trim(),
-        subtasks,
+        notes: '',
+        subtasks: [],
       });
     }
 
@@ -174,17 +184,29 @@ export const TaskFormModal: React.FC = () => {
         <form onSubmit={handleSubmit} className="p-5 overflow-y-auto space-y-4 text-xs no-scrollbar">
           {/* Task Name */}
           <div>
-            <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-              Nama Tugas <span className="text-rose-500">*</span>
-            </label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="font-bold text-slate-700 dark:text-slate-300">
+                Nama Tugas <span className="text-rose-500">*</span>
+              </label>
+              <span
+                className={`text-[10px] font-semibold ${title.length >= MAX_TITLE_LENGTH
+                    ? 'text-rose-500 font-bold'
+                    : title.length >= MAX_TITLE_LENGTH - 5
+                      ? 'text-amber-500'
+                      : 'text-slate-400'
+                  }`}
+              >
+                {title.length}/{MAX_TITLE_LENGTH}
+              </span>
+            </div>
             <input
               type="text"
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Contoh: Laporan Analisis UX Shopee"
-              className={`w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/80 border ${
-                errors.title ? 'border-rose-500' : 'border-slate-200 dark:border-slate-700'
-              } rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white`}
+              maxLength={MAX_TITLE_LENGTH}
+              onChange={(e) => handleTitleChange(e.target.value)}
+              placeholder="Nama Tugas"
+              className={`w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/80 border ${errors.title ? 'border-rose-500' : 'border-slate-200 dark:border-slate-700'
+                } rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white`}
             />
             {errors.title && <p className="text-[11px] text-rose-500 font-semibold mt-1">{errors.title}</p>}
           </div>
@@ -209,14 +231,13 @@ export const TaskFormModal: React.FC = () => {
               <select
                 value={courseId}
                 onChange={(e) => setCourseId(e.target.value)}
-                className={`w-full pl-9 pr-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/80 border ${
-                  errors.courseId ? 'border-rose-500' : 'border-slate-200 dark:border-slate-700'
-                } rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white font-medium`}
+                className={`w-full pl-9 pr-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/80 border ${errors.courseId ? 'border-rose-500' : 'border-slate-200 dark:border-slate-700'
+                  } rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white font-medium`}
               >
                 <option value="">-- Pilih Mata Kuliah --</option>
                 {courses.map((c) => (
                   <option key={c.id} value={c.id} className="dark:bg-slate-900">
-                    {c.name} ({c.code})
+                    {c.name}{c.code ? ` (${c.code})` : ''}
                   </option>
                 ))}
               </select>
@@ -236,9 +257,8 @@ export const TaskFormModal: React.FC = () => {
                   type="date"
                   value={deadlineDate}
                   onChange={(e) => setDeadlineDate(e.target.value)}
-                  className={`w-full pl-9 pr-3 py-2.5 bg-slate-50 dark:bg-slate-800/80 border ${
-                    errors.deadlineDate ? 'border-rose-500' : 'border-slate-200 dark:border-slate-700'
-                  } rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white`}
+                  className={`w-full pl-9 pr-3 py-2.5 bg-slate-50 dark:bg-slate-800/80 border ${errors.deadlineDate ? 'border-rose-500' : 'border-slate-200 dark:border-slate-700'
+                    } rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white`}
                 />
               </div>
               {errors.deadlineDate && <p className="text-[11px] text-rose-500 font-semibold mt-1">{errors.deadlineDate}</p>}
@@ -304,73 +324,6 @@ export const TaskFormModal: React.FC = () => {
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Jelaskan detail instruksi tugas dari dosen..."
               className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white resize-none"
-            />
-          </div>
-
-          {/* Checklist Subtasks Builder */}
-          <div>
-            <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-              Checklist Sub-tugas
-            </label>
-            <div className="flex gap-2 mb-2">
-              <input
-                type="text"
-                value={newSubtaskTitle}
-                onChange={(e) => setNewSubtaskTitle(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddSubtask(); } }}
-                placeholder="Tambah item checklist (e.g. Buat wireframe)..."
-                className="flex-1 px-3 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white"
-              />
-              <button
-                type="button"
-                onClick={handleAddSubtask}
-                className="px-3 py-2 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 text-slate-800 dark:text-slate-200 rounded-xl font-bold text-xs transition"
-              >
-                + Tambah
-              </button>
-            </div>
-
-            {subtasks.length > 0 && (
-              <div className="space-y-1.5 bg-slate-50 dark:bg-slate-800/40 p-2.5 rounded-xl border border-slate-200/60 dark:border-slate-800">
-                {subtasks.map((st) => (
-                  <div key={st.id} className="flex items-center justify-between gap-2 text-xs">
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={st.completed}
-                        onChange={() => {
-                          setSubtasks(subtasks.map(item => item.id === st.id ? { ...item, completed: !item.completed } : item));
-                        }}
-                        className="rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
-                      />
-                      <span className={st.completed ? 'line-through text-slate-400' : 'text-slate-800 dark:text-slate-200'}>
-                        {st.title}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveSubtask(st.id)}
-                      className="text-slate-400 hover:text-rose-500 p-1"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Notes / Catatan Extra */}
-          <div>
-            <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-              Catatan Tambahan (URL / Format File)
-            </label>
-            <input
-              type="text"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Contoh: Format file PDF max 10MB di LMS Kampus"
-              className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white"
             />
           </div>
 

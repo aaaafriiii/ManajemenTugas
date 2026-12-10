@@ -27,14 +27,14 @@ import {
 type AuthMode = 'login' | 'register' | 'forgot' | 'reset';
 
 export const AuthScreen: React.FC = () => {
-  const { login, register, forgotPassword, resetPassword } = useAuth();
+  const { login, register, forgotPassword, resetPassword, authMode } = useAuth();
   const { isDarkMode, toggleDarkMode, isMobileFrameEnabled, toggleMobileFrame } = useTheme();
 
   const [mode, setMode] = useState<AuthMode>('login');
 
   // Form input states
-  const [email, setEmail] = useState('achmad.syahputra@student.ac.id');
-  const [password, setPassword] = useState('password123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
   // Register extra fields
@@ -85,90 +85,61 @@ export const AuthScreen: React.FC = () => {
     setMode('login');
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     clearAlerts();
     setLoading(true);
 
-    setTimeout(() => {
+    try {
       if (mode === 'login') {
         if (!email.trim() || !password) {
           setErrorMsg('Harap isi email dan kata sandi Anda.');
-          setLoading(false);
           return;
         }
-        const res = login(email, password);
-        if (!res.success) {
-          setErrorMsg(res.message);
-        }
+        const res = await login(email, password);
+        if (!res.success) setErrorMsg(res.message);
+
       } else if (mode === 'register') {
         if (!name.trim() || !email.trim() || !nim.trim() || !major.trim() || !password) {
           setErrorMsg('Harap lengkapi seluruh formulir pendaftaran.');
-          setLoading(false);
           return;
         }
-        if (password !== confirmPassword) {
-          setErrorMsg('Konfirmasi kata sandi tidak cocok.');
-          setLoading(false);
-          return;
-        }
-        if (password.length < 6) {
-          setErrorMsg('Kata sandi minimal 6 karakter.');
-          setLoading(false);
-          return;
-        }
-        if (!agreeTerms) {
-          setErrorMsg('Anda harus menyetujui Ketentuan Layanan.');
-          setLoading(false);
-          return;
-        }
+        if (password !== confirmPassword) { setErrorMsg('Konfirmasi kata sandi tidak cocok.'); return; }
+        if (password.length < 6) { setErrorMsg('Kata sandi minimal 6 karakter.'); return; }
+        if (!agreeTerms) { setErrorMsg('Anda harus menyetujui Ketentuan Layanan.'); return; }
 
-        const res = register(name, email, nim, major, password);
-        if (!res.success) {
-          setErrorMsg(res.message);
-        } else {
-          setSuccessMsg(res.message);
-        }
+        const res = await register(name, email, nim, major, password);
+        if (!res.success) setErrorMsg(res.message);
+        else setSuccessMsg(res.message);
+
       } else if (mode === 'forgot') {
-        if (!email.trim()) {
-          setErrorMsg('Harap masukkan alamat email mahasiswa/dosen Anda.');
-          setLoading(false);
-          return;
-        }
-        const res = forgotPassword(email);
+        if (!email.trim()) { setErrorMsg('Harap masukkan alamat email mahasiswa/dosen Anda.'); return; }
+        const res = await forgotPassword(email);
         if (!res.success) {
           setErrorMsg(res.message);
         } else {
           setSuccessMsg(res.message);
-          setGeneratedDemoCode(res.resetCode || '123456');
-          setResetCode(res.resetCode || '123456');
+          setGeneratedDemoCode(res.resetCode || null);
+          setResetCode(res.resetCode || '');
           setResendTimer(60);
           setMode('reset');
         }
+
       } else if (mode === 'reset') {
-        if (!resetCode.trim()) {
-          setErrorMsg('Harap masukkan 6 digit kode pemulihan.');
-          setLoading(false);
-          return;
-        }
-        if (!newPassword || newPassword.length < 6) {
-          setErrorMsg('Kata sandi baru minimal 6 karakter.');
-          setLoading(false);
-          return;
-        }
-        const res = resetPassword(email, resetCode, newPassword);
+        if (!resetCode.trim()) { setErrorMsg('Harap masukkan 6 digit kode pemulihan.'); return; }
+        if (!newPassword || newPassword.length < 6) { setErrorMsg('Kata sandi baru minimal 6 karakter.'); return; }
+        const res = await resetPassword(email, resetCode, newPassword);
         if (!res.success) {
           setErrorMsg(res.message);
         } else {
           setSuccessMsg(res.message);
           setPassword(newPassword);
-          setTimeout(() => {
-            setMode('login');
-          }, 1500);
+          setTimeout(() => setMode('login'), 1500);
         }
       }
+    } finally {
       setLoading(false);
-    }, 400);
+    }
   };
 
   // Password strength calculation
@@ -224,9 +195,19 @@ export const AuthScreen: React.FC = () => {
       {/* Main Split Content Section */}
       <div className="relative z-10 w-full max-w-7xl mx-auto px-6 py-6 flex-1 flex items-center justify-center">
         <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-          
+
           {/* Left Hero Side (Desktop Presentation Showcase) */}
           <div className="hidden lg:block lg:col-span-6 space-y-8 pr-4">
+            {/* API Status Badge */}
+            <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold border backdrop-blur-md ${authMode === 'supabase'
+              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+              : 'bg-amber-500/10 border-amber-500/30 text-amber-400'
+              }`}>
+              <span className={`w-2 h-2 rounded-full animate-pulse ${authMode === 'supabase' ? 'bg-emerald-400' : 'bg-amber-400'
+                }`} />
+              {authMode === 'supabase' ? '🌐 Terhubung ke Supabase Cloud API' : '💾 Mode Lokal (localStorage)'}
+            </div>
+
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-semibold backdrop-blur-md">
               <Sparkles className="w-4 h-4 text-amber-400 animate-spin-slow" />
               <span>Platform Manajemen Tugas Kuliah #1</span>
@@ -276,12 +257,19 @@ export const AuthScreen: React.FC = () => {
               </div>
 
               <div className="p-4 rounded-2xl bg-slate-800/50 border border-slate-700/60 backdrop-blur-md flex items-start gap-3">
-                <div className="p-2.5 rounded-xl bg-amber-500/20 text-amber-400 shrink-0">
+                <div className={`p-2.5 rounded-xl shrink-0 ${authMode === 'supabase' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'
+                  }`}>
                   <ShieldCheck className="w-5 h-5" />
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold text-white">Keamanan Kampus</h4>
-                  <p className="text-[11px] text-slate-400 mt-0.5">Autentikasi akun NIM & SSO Mahasiswa</p>
+                  <h4 className="text-xs font-bold text-white">
+                    {authMode === 'supabase' ? 'Supabase Cloud Auth' : 'Auth Lokal'}
+                  </h4>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    {authMode === 'supabase'
+                      ? 'Data tersimpan aman di PostgreSQL cloud'
+                      : 'Autentikasi akun NIM & SSO Mahasiswa'}
+                  </p>
                 </div>
               </div>
             </div>
@@ -303,39 +291,36 @@ export const AuthScreen: React.FC = () => {
           {/* Right Side (Auth Forms Card Container) */}
           <div className="lg:col-span-6 w-full max-w-md mx-auto">
             <div className="bg-slate-800/80 backdrop-blur-xl border border-slate-700/80 rounded-3xl p-6 sm:p-8 shadow-2xl shadow-slate-950/50 relative overflow-hidden">
-              
+
               {/* Form Navigation Tabs */}
               <div className="flex items-center justify-between p-1 bg-slate-900/80 rounded-2xl border border-slate-700/50 mb-6">
                 <button
                   type="button"
                   onClick={() => handleSwitchMode('login')}
-                  className={`flex-1 py-2.5 text-xs font-bold rounded-xl transition ${
-                    mode === 'login'
-                      ? 'bg-blue-600 text-white shadow-md'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
+                  className={`flex-1 py-2.5 text-xs font-bold rounded-xl transition ${mode === 'login'
+                    ? 'bg-blue-600 text-white shadow-md'
+                    : 'text-slate-400 hover:text-white'
+                    }`}
                 >
                   Masuk Akun
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSwitchMode('register')}
-                  className={`flex-1 py-2.5 text-xs font-bold rounded-xl transition ${
-                    mode === 'register'
-                      ? 'bg-blue-600 text-white shadow-md'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
+                  className={`flex-1 py-2.5 text-xs font-bold rounded-xl transition ${mode === 'register'
+                    ? 'bg-blue-600 text-white shadow-md'
+                    : 'text-slate-400 hover:text-white'
+                    }`}
                 >
                   Daftar Baru
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSwitchMode('forgot')}
-                  className={`flex-1 py-2.5 text-xs font-bold rounded-xl transition ${
-                    mode === 'forgot' || mode === 'reset'
-                      ? 'bg-blue-600 text-white shadow-md'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
+                  className={`flex-1 py-2.5 text-xs font-bold rounded-xl transition ${mode === 'forgot' || mode === 'reset'
+                    ? 'bg-blue-600 text-white shadow-md'
+                    : 'text-slate-400 hover:text-white'
+                    }`}
                 >
                   Lupa Sandi
                 </button>
@@ -375,7 +360,7 @@ export const AuthScreen: React.FC = () => {
 
               {/* Active Form */}
               <form onSubmit={handleSubmit} className="space-y-4">
-                
+
                 {/* REGISTER FIELDS: Name, NIM, Major */}
                 {mode === 'register' && (
                   <>
